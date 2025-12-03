@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全平台热搜趋势雷达 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- 引入 html2canvas 用于截图 -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <!-- 引入 Chart.js 用于绘制趋势图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #f0f2f5; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.5); }
+        .gradient-text { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .platform-card.selected { border-color: #6366f1; background-color: #eef2ff; color: #4338ca; }
+        .time-badge.selected { background-color: #4f46e5; color: white; border-color: #4f46e5; }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid #6366f1; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .clickable-keyword:hover { text-decoration: underline; cursor: pointer; color: #4f46e5; }
+        /* 模态框样式 */
+        .modal { display: none; position: fixed; z-index: 50; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); }
+        .modal-content { margin: 10% auto; padding: 20px; width: 80%; max-width: 700px; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto space-y-6" id="main-content">
+        
+        <!-- 头部 -->
+        <div class="glass-panel rounded-2xl p-6 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fa-solid fa-radar text-indigo-600"></i>
+                    <span class="gradient-text">全平台热搜趋势雷达 Pro</span>
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">基于 AI 与 全网实时检索数据的趋势分析</p>
+            </div>
+        </div>
+
+        <!-- 控制台 -->
+        <div class="glass-panel rounded-2xl p-6 shadow-lg border-t-4 border-indigo-500">
+            
+            <!-- 1. 平台选择 -->
+            <div class="mb-6">
+                <label class="block text-sm font-bold text-gray-700 mb-3">
+                    <i class="fa-solid fa-layer-group mr-1"></i> 第一步：选择目标平台
+                </label>
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3" id="platformContainer">
+                    <button onclick="selectPlatform('xiaohongshu', this)" class="platform-card selected border rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer">
+                        <i class="fa-solid fa-book-open text-red-500 text-xl"></i> <span class="font-medium text-sm">小红书</span>
+                    </button>
+                    <button onclick="selectPlatform('douyin', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-brands fa-tiktok text-black text-xl"></i> <span class="font-medium text-sm">抖音</span>
+                    </button>
+                    <button onclick="selectPlatform('weibo', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-brands fa-weibo text-yellow-500 text-xl"></i> <span class="font-medium text-sm">微博</span>
+                    </button>
+                    <button onclick="selectPlatform('baidu', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-brands fa-google text-blue-600 text-xl"></i> <span class="font-medium text-sm">百度</span>
+                    </button>
+                    <button onclick="selectPlatform('zhihu', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-solid fa-brain text-blue-500 text-xl"></i> <span class="font-medium text-sm">知乎</span>
+                    </button>
+                    <button onclick="selectPlatform('bilibili', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-brands fa-bilibili text-pink-400 text-xl"></i> <span class="font-medium text-sm">B站</span>
+                    </button>
+                    <button onclick="selectPlatform('wechat', this)" class="platform-card border border-gray-200 rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition-all cursor-pointer text-gray-600 bg-white">
+                        <i class="fa-brands fa-weixin text-green-600 text-xl"></i> <span class="font-medium text-sm">公众号</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 时间维度 & 关键词 -->
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-3">
+                        <i class="fa-regular fa-clock mr-1"></i> 第二步：选择时间维度
+                    </label>
+                    <div class="flex flex-wrap gap-2" id="timeContainer">
+                        <button onclick="selectTime('daily', this)" class="time-badge border border-gray-300 px-4 py-2 rounded-full text-sm font-medium text-gray-600 hover:border-indigo-500 transition-all bg-white">
+                            日榜 (24h)
+                        </button>
+                        <button onclick="selectTime('weekly', this)" class="time-badge selected border border-indigo-500 px-4 py-2 rounded-full text-sm font-medium transition-all">
+                            周榜 (7天)
+                        </button>
+                        <button onclick="selectTime('monthly', this)" class="time-badge border border-gray-300 px-4 py-2 rounded-full text-sm font-medium text-gray-600 hover:border-indigo-500 transition-all bg-white">
+                            月度趋势
+                        </button>
+                        <button onclick="selectTime('yearly', this)" class="time-badge border border-gray-300 px-4 py-2 rounded-full text-sm font-medium text-gray-600 hover:border-indigo-500 transition-all bg-white">
+                            年度盘点
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-3">
+                        <i class="fa-solid fa-magnifying-glass mr-1"></i> 第三步：限定领域 (可选)
+                    </label>
+                    <input type="text" id="nicheInput" placeholder="输入特定领域(如: 副业, 养生) 空白则查全站热搜" 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- 启动按钮 -->
+            <button id="analyzeBtn" onclick="startAnalysis()" class="w-full mt-8 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 text-lg">
+                <span id="btnText">开始全网扫描与分析</span>
+                <div id="loadingIcon" class="spinner hidden border-white border-t-transparent"></div>
+            </button>
+
+            <!-- 状态提示 -->
+            <div id="statusMsg" class="mt-4 text-center text-sm text-gray-500 h-5"></div>
+        </div>
+
+        <!-- 结果展示区 (截图目标区域) -->
+        <div id="resultSection" class="hidden space-y-6 bg-gray-50 p-4 rounded-2xl">
+            
+            <!-- 操作栏 -->
+            <div class="flex justify-end gap-3 no-print" id="action-bar">
+                <button onclick="saveReport()" class="bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-indigo-700 flex items-center gap-1">
+                    <i class="fa-solid fa-download"></i> 保存分析报告
+                </button>
+                <button onclick="shareReport()" class="bg-pink-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-pink-700 flex items-center gap-1">
+                    <i class="fa-solid fa-share-nodes"></i> 推荐给朋友
+                </button>
+            </div>
+
+            <!-- 榜单卡片 -->
+            <div class="glass-panel rounded-2xl p-0 overflow-hidden shadow-lg">
+                <div class="bg-white px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                    <h2 class="text-lg font-bold text-gray-800" id="resultTitle">分析结果</h2>
+                    <span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-md font-bold">Live Analysis</span>
+                </div>
+                <div class="p-0 overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
+                            <tr>
+                                <th class="px-6 py-3 w-16">排名</th>
+                                <th class="px-6 py-3">核心搜索词 / 话题 (点击查看趋势)</th>
+                                <th class="px-6 py-3 hidden md:table-cell">热度指数 (预估)</th>
+                                <th class="px-6 py-3 hidden md:table-cell">趋势标签</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100" id="rankList">
+                            <!-- 动态插入 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- AI 洞察卡片 -->
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="glass-panel rounded-2xl p-6 border-l-4 border-yellow-400 bg-white">
+                    <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-lightbulb text-yellow-500"></i> 内容切入点建议
+                    </h3>
+                    <p id="contentAdvice" class="text-gray-600 text-sm leading-relaxed">
+                        分析中...
+                    </p>
+                </div>
+                <div class="glass-panel rounded-2xl p-6 border-l-4 border-green-400 bg-white">
+                    <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-money-bill-trend-up text-green-500"></i> 潜在变现/商品方向
+                    </h3>
+                    <p id="monetizeAdvice" class="text-gray-600 text-sm leading-relaxed">
+                        分析中...
+                    </p>
+                </div>
+            </div>
+
+             <!-- 爆款内容策略推荐 (新) -->
+             <div class="glass-panel rounded-2xl p-6 border-l-4 border-purple-500 bg-white mt-6">
+                <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2 text-lg">
+                    <i class="fa-solid fa-fire text-purple-600"></i> 🔥 爆款内容策略推荐
+                </h3>
+                <div id="hotStrategy" class="space-y-3 text-gray-700 text-sm leading-relaxed">
+                    分析中...
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- 趋势图模态框 -->
+    <div id="trendModal" class="modal">
+        <div class="modal-content glass-panel rounded-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800" id="modalTitle">热搜词趋势</h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            <p class="text-sm text-gray-500 mb-4">以下为根据当前热度模拟的历史趋势数据，仅供参考。</p>
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 【核心设置】已内置 API Key，用户直接使用
+        const API_KEY = "AIzaSyACp7zYIr4HeaONinf5HvFOsILPL4Ufv1Q";
+        // ==========================================
+
+        // --- 状态管理 ---
+        let currentPlatform = 'xiaohongshu';
+        let currentTime = 'weekly';
+        let trendChart = null; // 保存 Chart 实例
+
+        // 初始化
+        window.onload = () => {
+            showStatus("API Key 已加载，可以直接开始分析。", 'text-green-600');
+        };
+
+        function selectPlatform(platform, btn) {
+            currentPlatform = platform;
+            document.querySelectorAll('.platform-card').forEach(el => {
+                el.classList.remove('selected', 'bg-eef2ff', 'border-indigo-500', 'text-indigo-700');
+                el.classList.add('border-gray-200', 'bg-white', 'text-gray-600');
+            });
+            btn.classList.remove('border-gray-200', 'bg-white', 'text-gray-600');
+            btn.classList.add('selected', 'bg-blue-50');
+        }
+
+        function selectTime(time, btn) {
+            currentTime = time;
+            document.querySelectorAll('.time-badge').forEach(el => {
+                el.classList.remove('selected');
+                el.classList.add('border-gray-300', 'bg-white', 'text-gray-600');
+            });
+            btn.classList.remove('border-gray-300', 'bg-white', 'text-gray-600');
+            btn.classList.add('selected');
+        }
+
+        function showStatus(msg, colorClass) {
+            const el = document.getElementById('statusMsg');
+            el.textContent = msg;
+            el.className = `mt-4 text-center text-sm h-5 ${colorClass}`;
+        }
+
+        // --- 核心逻辑 ---
+
+        async function startAnalysis() {
+            const niche = document.getElementById('nicheInput').value.trim();
+            const btn = document.getElementById('analyzeBtn');
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('loadingIcon');
+            const resultSection = document.getElementById('resultSection');
+
+            btn.disabled = true;
+            btnText.textContent = "AI正在全网检索数据...";
+            spinner.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+            showStatus("正在连接 Google 搜索接口获取最新榜单数据...", "text-indigo-600");
+
+            try {
+                const platformName = {
+                    'xiaohongshu': '小红书 (Xiaohongshu)',
+                    'douyin': '抖音 (Douyin)',
+                    'weibo': '微博 (Weibo)',
+                    'baidu': '百度搜索 (Baidu Search)',
+                    'zhihu': '知乎 (Zhihu)',
+                    'bilibili': 'B站 (Bilibili)',
+                    'wechat': '微信公众号 (WeChat Official Accounts)'
+                }[currentPlatform];
+
+                const timeDesc = {
+                    'daily': '今天/24小时内',
+                    'weekly': '本周/近7天',
+                    'monthly': '本月',
+                    'yearly': '今年/年度'
+                }[currentTime];
+
+                const nicheDesc = niche ? `限定在"${niche}"领域相关的` : "全站综合";
+
+                const systemPrompt = `你是一个只输出 JSON 数据的 API 接口。
+                你的任务是利用 Google Search 工具，查询中国社交媒体平台【${platformName}】在【${timeDesc}】的${nicheDesc}热门搜索词排行榜。
+                
+                请按以下步骤执行：
+                1. 使用 Google Search 搜索该平台的最新热搜榜单、趋势报告或指数数据。如果无法获取精确数据，请根据搜索结果进行合理的模拟和估算。
+                2. 即使搜索结果不完美，也必须返回一个有效的 JSON 对象，不能返回任何解释性文字。
+                
+                【重要】输出必须且只能是以下 JSON 格式：
+                {
+                    "rankings": [
+                        {"rank": 1, "keyword": "示例关键词", "heat": 95, "trend": "🔥 爆发"}
+                    ],
+                    "content_advice": "内容建议...",
+                    "monetize_advice": "变现建议...",
+                    "hot_strategy": [
+                        {"title": "点子1标题", "desc": "具体操作描述..."},
+                        {"title": "点子2标题", "desc": "具体操作描述..."}
+                    ]
+                }`;
+
+                const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `分析 ${platformName} ${timeDesc} ${nicheDesc} 的搜索趋势` }] }],
+                        tools: [{ "google_search": {} }], 
+                        systemInstruction: { parts: [{ text: systemPrompt }] }
+                    })
+                });
+
+                if (!response.ok) throw new Error(`API Error: ${response.status}`);
+
+                const data = await response.json();
+                const jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (!jsonText) throw new Error("AI 没有返回有效数据");
+
+                const firstBrace = jsonText.indexOf('{');
+                const lastBrace = jsonText.lastIndexOf('}');
+                
+                let resultData;
+                if (firstBrace !== -1 && lastBrace !== -1) {
+                    const cleanJson = jsonText.substring(firstBrace, lastBrace + 1);
+                    try {
+                        resultData = JSON.parse(cleanJson);
+                    } catch (e) {
+                        console.error("JSON Parse Error:", e);
+                        throw new Error("AI 返回的数据格式有误，请重试。");
+                    }
+                } else {
+                    throw new Error("AI 未返回 JSON 格式数据。");
+                }
+
+                renderData(resultData, platformName, timeDesc);
+                resultSection.classList.remove('hidden');
+                showStatus("分析完成！", "text-green-600");
+
+            } catch (error) {
+                console.error(error);
+                showStatus(`分析失败: ${error.message}. 请检查网络连通性。`, "text-red-600");
+                alert("出错了：请确保您的网络可以访问 Google API。");
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = "开始全网扫描与分析";
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function renderData(data, platform, time) {
+            document.getElementById('resultTitle').textContent = `${platform} - ${time} 搜索热度分析结果`;
+            
+            const tbody = document.getElementById('rankList');
+            tbody.innerHTML = '';
+
+            if (!data.rankings || !Array.isArray(data.rankings)) {
+                document.getElementById('contentAdvice').textContent = "数据结构异常，请重试。";
+                return;
+            }
+
+            data.rankings.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-indigo-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-bold text-gray-700">${item.rank}</td>
+                    <td class="px-6 py-4 font-medium text-gray-900 text-lg">
+                        <span class="clickable-keyword" onclick="showTrend('${item.keyword}', ${item.heat})">${item.keyword}</span>
+                    </td>
+                    <td class="px-6 py-4 hidden md:table-cell">
+                        <div class="flex items-center gap-2">
+                            <div class="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-indigo-500" style="width: ${item.heat}%"></div>
+                            </div>
+                            <span class="text-xs text-gray-500">${item.heat}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 hidden md:table-cell">
+                        <span class="px-2 py-1 bg-white border border-gray-200 rounded text-xs text-gray-600">${item.trend}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('contentAdvice').textContent = data.content_advice || '暂无建议';
+            document.getElementById('monetizeAdvice').textContent = data.monetize_advice || '暂无建议';
+
+            // 渲染爆款策略
+            const strategyContainer = document.getElementById('hotStrategy');
+            strategyContainer.innerHTML = '';
+            if (data.hot_strategy && Array.isArray(data.hot_strategy)) {
+                data.hot_strategy.forEach(strategy => {
+                    const div = document.createElement('div');
+                    div.className = "bg-purple-50 p-3 rounded-lg border border-purple-100";
+                    div.innerHTML = `
+                        <h4 class="font-bold text-purple-700 mb-1">💡 ${strategy.title}</h4>
+                        <p class="text-gray-600 text-sm">${strategy.desc}</p>
+                    `;
+                    strategyContainer.appendChild(div);
+                });
+            } else {
+                strategyContainer.textContent = "暂无具体策略推荐。";
+            }
+        }
+
+        // --- 截图保存 ---
+        async function saveReport() {
+            const resultSection = document.getElementById('resultSection');
+            const actionBar = document.getElementById('action-bar');
+            
+            // 临时隐藏操作栏
+            actionBar.style.display = 'none';
+            
+            try {
+                const canvas = await html2canvas(resultSection, {
+                    backgroundColor: '#f9fafb', // 使用浅灰色背景
+                    scale: window.devicePixelRatio,
+                    useCORS: true
+                });
+                const link = document.createElement('a');
+                link.download = `热搜趋势报告_${new Date().toLocaleDateString()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (err) {
+                console.error("截图失败:", err);
+                alert("报告保存失败，请尝试手动截屏。");
+            } finally {
+                // 恢复显示操作栏
+                actionBar.style.display = 'flex';
+            }
+        }
+
+        // --- 分享 ---
+        async function shareReport() {
+            const shareData = {
+                title: '全平台热搜趋势雷达 Pro',
+                text: '我用 AI 分析了最新的全网热搜趋势，快来看看这份报告！',
+                url: window.location.href
+            };
+            try {
+                if (navigator.share) {
+                    await navigator.share(shareData);
+                } else {
+                    await navigator.clipboard.writeText(window.location.href);
+                    alert("链接已复制到剪贴板，快去分享给朋友吧！");
+                }
+            } catch (err) {
+                console.error("分享失败:", err);
+            }
+        }
+
+        // --- 趋势图模态框逻辑 ---
+        function showTrend(keyword, currentHeat) {
+            const modal = document.getElementById('trendModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const ctx = document.getElementById('trendChart').getContext('2d');
+
+            modalTitle.textContent = `"${keyword}" 历史热度趋势 (模拟)`;
+            modal.style.display = 'block';
+
+            // 生成模拟数据
+            let labels = [];
+            let dataPoints = [];
+            let pointsCount;
+            let labelFormat;
+
+            switch(currentTime) {
+                case 'daily': 
+                    pointsCount = 24; 
+                    labelFormat = i => `${i}时`;
+                    break;
+                case 'weekly': 
+                    pointsCount = 7; 
+                    labelFormat = i => `第${i+1}天`;
+                    break;
+                case 'monthly': 
+                    pointsCount = 30; 
+                    labelFormat = i => `${i+1}日`;
+                    break;
+                case 'yearly': 
+                    pointsCount = 12; 
+                    labelFormat = i => `${i+1}月`;
+                    break;
+                default: pointsCount = 7;
+            }
+
+            // 模拟数据生成算法：以当前热度为基准，加入随机波动
+            for (let i = 0; i < pointsCount; i++) {
+                labels.push(labelFormat(i));
+                // 简单的模拟波动：当前热度 +/- 20% 的随机波动
+                let volatility = (Math.random() - 0.5) * 0.4 * currentHeat;
+                // 越靠近当前时间点，波动越小，确保最后一点接近当前热度
+                let trendFactor = (i / (pointsCount - 1)); 
+                let simulatedValue = Math.max(0, Math.min(100, (currentHeat * trendFactor) + volatility + (currentHeat * 0.2 * Math.random())));
+                
+                if (i === pointsCount - 1) simulatedValue = currentHeat; // 最后一点锚定当前热度
+
+                dataPoints.push(Math.round(simulatedValue));
+            }
+
+            // 销毁旧图表（如果存在）
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            // 创建新图表
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '热度指数',
+                        data: dataPoints,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '热度' }
+                        },
+                        x: {
+                            title: { display: true, text: currentTime === 'daily' ? '时间' : '日期' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('trendModal').style.display = 'none';
+        }
+
+        // 点击模态框外部关闭
+        window.onclick = function(event) {
+            const modal = document.getElementById('trendModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+    </script>
+</body>
+</html>
